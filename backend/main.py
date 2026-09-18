@@ -127,13 +127,15 @@ def verify_event(event_id: str, req: VerificationRequest):
     return {"status": "success", "event_id": event_id}
 
 @app.get("/api/alerts")
-def get_alerts(priority: Optional[str] = None):
+def get_alerts(priority: Optional[str] = None, unack_only: bool = False):
     conn = get_db_connection()
-    query = "SELECT * FROM alerts"
+    query = "SELECT * FROM alerts WHERE 1=1"
     params = []
     if priority:
-        query += " WHERE priority = ?"
+        query += " AND priority = ?"
         params.append(priority)
+    if unack_only:
+        query += " AND acknowledged = 0"
     query += " ORDER BY created_at DESC"
     
     cursor = conn.cursor()
@@ -230,8 +232,9 @@ def ingest_data():
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Clear previous live events so database reflects current satellite state
+        # Clear previous live events and live alerts so database reflects current satellite state
         cursor.execute("DELETE FROM events WHERE id LIKE 'LIVE-%'")
+        cursor.execute("DELETE FROM alerts WHERE event_id LIKE 'LIVE-%'")
         conn.commit()
 
         new_count = 0
@@ -309,6 +312,7 @@ def ingest_data():
                 "police": "Nearest Police Station"
             })
 
+            now_iso = datetime.utcnow().isoformat()
             cursor.execute("""
                 INSERT OR IGNORE INTO events
                 (id, lat, lon, frp, brightness, firms_confidence, classification, ml_probability,
@@ -321,8 +325,23 @@ def ingest_data():
                   severity, round(ml_prob, 2), frp_deviation, cluster_size, duration_hrs,
                   affected_area, co2, chemicals, fac_name, fac_type,
                   fac_dist, public_risk, responders,
-                  datetime.utcnow().isoformat(), "active", ""))
+                  now_iso, "active", ""))
             new_count += 1
+
+            # Process Event in Alert Engine & Store Necessary Alert (P1, P2, P3)
+            event_obj = {
+                "id": event_id, "lat": lat, "lon": lon, "frp": frp,
+                "brightness": brightness, "classification": classification,
+                "ml_probability": ml_prob, "severity": severity,
+                "frp_deviation": frp_deviation, "nearest_facility_name": fac_name
+            }
+            alert_obj = alert_engine.process_event(event_obj)
+            if alert_obj:
+                cursor.execute("""
+                    INSERT INTO alerts (id, event_id, priority, alert_type, message, created_at, acknowledged)
+                    VALUES (?, ?, ?, ?, ?, ?, 0)
+                """, (alert_obj["id"], alert_obj["event_id"], alert_obj["priority"],
+                      alert_obj["alert_type"], alert_obj["message"], alert_obj["created_at"]))
 
         conn.commit()
         conn.close()

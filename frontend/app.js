@@ -309,7 +309,8 @@ const APP = {
     listSidebar.innerHTML = '';
     listModal.innerHTML = '';
 
-    const activeAlerts = state.alerts;
+    // Show unacknowledged active alerts
+    const activeAlerts = (state.alerts || []).filter(a => !a.acknowledged);
     const p1Count = activeAlerts.filter(a => a.priority === 'P1').length;
     
     if (p1Count > 0) {
@@ -324,13 +325,14 @@ const APP = {
 
     if (activeAlerts.length === 0) {
       empty.classList.remove('hidden');
-      listModal.innerHTML = '<div class="empty-state">No active alerts at this time.</div>';
+      listModal.innerHTML = '<div class="empty-state">No active unacknowledged alerts at this time.</div>';
     } else {
       empty.classList.add('hidden');
       
       activeAlerts.forEach(alert => {
-        const d = new Date(alert.timestamp || Date.now());
-        const tStr = d.toLocaleTimeString();
+        const rawTime = alert.created_at || alert.timestamp;
+        const d = rawTime ? new Date(rawTime) : new Date();
+        const tStr = d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
         const html = `
           <div class="alert-item ${alert.priority.toLowerCase()}">
             <div class="alert-main">
@@ -340,13 +342,30 @@ const APP = {
                 <span class="alert-time">${tStr}</span>
               </div>
               <div class="alert-msg">${alert.message || 'Anomaly detected requires attention.'}</div>
-              ${alert.event_id ? `<button class="text-btn mt-2" onclick="app.selectEvent('${alert.event_id}')">View Event</button>` : ''}
+              <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+                ${alert.event_id ? `<button class="text-btn" onclick="app.selectEvent('${alert.event_id}')">View Event</button>` : ''}
+                <button class="text-btn" style="color:var(--text-secondary);" onclick="app.acknowledgeAlert('${alert.id}', event)"><i class="fa-solid fa-check"></i> Dismiss</button>
+              </div>
             </div>
           </div>
         `;
         listSidebar.innerHTML += html;
         listModal.innerHTML += html;
       });
+    }
+  },
+
+  acknowledgeAlert: async function(alertId, e) {
+    if (e) e.stopPropagation();
+    try {
+      await fetch(`${API_BASE}/alerts/${alertId}/acknowledge`, {method: 'POST'});
+      const found = (state.alerts || []).find(a => a.id === alertId);
+      if (found) found.acknowledged = 1;
+      this.populateAlertsList();
+      this.updateStatCards();
+      this.showToast('Alert acknowledged & dismissed', 'info');
+    } catch (err) {
+      console.error("Failed to acknowledge alert", err);
     }
   },
 
@@ -668,11 +687,11 @@ function updateToggleIcon() {
   const theme = document.documentElement.getAttribute('data-theme');
   const icon = toggle.querySelector('i');
   if (theme === 'light') {
-    icon.className = 'fa-solid fa-moon';
-    toggle.title = 'Switch to Dark Mode';
-  } else {
     icon.className = 'fa-solid fa-sun';
-    toggle.title = 'Switch to Light Mode';
+    toggle.title = 'Current: Light Mode (Click to switch to Dark Mode)';
+  } else {
+    icon.className = 'fa-solid fa-moon';
+    toggle.title = 'Current: Dark Mode (Click to switch to Light Mode)';
   }
 }
 

@@ -47,7 +47,10 @@ class AlertEngine:
         return self.default_responders
 
     def generate_alert_message(self, event, alert_type):
-        return f"[{alert_type}] High confidence ({event.get('ml_probability')}) {event.get('classification')} detected near {event.get('nearest_facility_name')}. FRP: {event.get('frp')} MW."
+        fac = event.get("nearest_facility_name")
+        location_str = f"near {fac}" if fac and fac != "No nearby facility" else f"at ({round(event.get('lat',0), 2)}, {round(event.get('lon',0), 2)})"
+        prob_pct = int((event.get("ml_probability") or 0.85) * 100)
+        return f"[{alert_type}] {event.get('classification')} ({event.get('severity')}) detected {location_str}. FRP: {event.get('frp')} MW ({prob_pct}% ML confidence)."
 
     def process_event(self, event):
         priority = self.determine_priority(event)
