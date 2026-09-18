@@ -9,7 +9,7 @@ if not env_file:
 load_dotenv(env_file, override=True)
 
 # Configuration Variables
-FIRMS_API_KEY = os.getenv("FIRMS_API_KEY", "92678cc9ec8ec3c1167e7afcf451fc05")
+FIRMS_API_KEY = os.getenv("FIRMS_API_KEY", "c75636fcd095246e4af8e249b6d4c2f2")
 GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY", "AIzaSyD5pn6XXtGkEh9q3be78WLLC1hKFepcy0w")
 
 # Other global configs

@@ -86,14 +86,21 @@ def train_model(df=None):
         
     return model
 
+_MODEL_CACHE = None
+
 def load_or_train_model():
+    global _MODEL_CACHE
+    if _MODEL_CACHE is not None:
+        return _MODEL_CACHE
     if os.path.exists(MODEL_PATH):
         try:
             with open(MODEL_PATH, 'rb') as f:
-                return pickle.load(f)
+                _MODEL_CACHE = pickle.load(f)
+                return _MODEL_CACHE
         except Exception as e:
             print(f"Error loading model: {e}. Retraining...")
-    return train_model()
+    _MODEL_CACHE = train_model()
+    return _MODEL_CACHE
 
 def classify_event(event_dict):
     model = load_or_train_model()

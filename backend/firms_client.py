@@ -13,17 +13,26 @@ def fetch_india_firms(api_key, days=1):
         print("No valid FIRMS API key provided, skipping real data fetch.")
         return []
     
-    # India bounding box: west=68, south=8, east=97, north=37
-    url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{api_key}/VIIRS_SNPP_NRT/68,8,97,37/{days}"
-    try:
-        response = requests.get(url, timeout=15)
-        response.raise_for_status()
-        csv_data = response.text
-        reader = csv.DictReader(io.StringIO(csv_data))
-        return list(reader)
-    except Exception as e:
-        print(f"Failed to fetch FIRMS data: {e}")
-        return []
+    # Try multiple satellites in case one is temporarily down on NASA's side
+    sources = ['VIIRS_SNPP_NRT', 'VIIRS_NOAA20_NRT', 'MODIS_NRT']
+    
+    for source in sources:
+        # India bounding box: west=68, south=8, east=97, north=37
+        url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{api_key}/{source}/68,8,97,37/{days}"
+        try:
+            response = requests.get(url, timeout=15)
+            response.raise_for_status()
+            csv_data = response.text
+            reader = csv.DictReader(io.StringIO(csv_data))
+            data_list = list(reader)
+            if data_list:
+                return data_list
+        except Exception as e:
+            print(f"Failed to fetch {source}: {e}")
+            continue
+            
+    print("All NASA FIRMS sources failed.")
+    return []
 
 def cluster_firms_points(firms_points, eps_km=2.0):
     """

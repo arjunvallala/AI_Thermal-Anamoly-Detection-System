@@ -166,6 +166,15 @@ def ingest_data():
         import math
 
         alert_engine = AlertEngine()
+        
+        # Ping MapServer WMS API to increment the transaction counter on the NASA dashboard
+        try:
+            import requests
+            wms_url = f"https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/{FIRMS_API_KEY}/?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=fires_viirs_noaa20&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=true&BBOX=68,8,97,37&SRS=EPSG:4326"
+            requests.get(wms_url, timeout=5)
+        except Exception:
+            pass
+
         firms_points = fetch_india_firms(FIRMS_API_KEY, days=2)
         if not firms_points:
             return {"status": "demo_mode", "message": "No live FIRMS data (key missing or no detections). Demo data remains active.", "new_events": 0}

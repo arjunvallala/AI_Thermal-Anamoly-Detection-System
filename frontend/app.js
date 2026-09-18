@@ -123,9 +123,9 @@ const APP = {
     this.showLoading(true);
     try {
       const [eventsRes, statsRes, alertsRes] = await Promise.all([
-        fetch(`${API_BASE}/events`).catch(() => ({ok: true, json: () => []})),
-        fetch(`${API_BASE}/stats`).catch(() => ({ok: true, json: () => ({total:0, active:0, p1:0, risk:0})})),
-        fetch(`${API_BASE}/alerts`).catch(() => ({ok: true, json: () => []}))
+        fetch(`${API_BASE}/events?t=${Date.now()}`).catch(() => ({ok: true, json: () => []})),
+        fetch(`${API_BASE}/stats?t=${Date.now()}`).catch(() => ({ok: true, json: () => ({total:0, active:0, p1:0, risk:0})})),
+        fetch(`${API_BASE}/alerts?t=${Date.now()}`).catch(() => ({ok: true, json: () => []}))
       ]);
 
       state.events = eventsRes.ok ? await eventsRes.json() : [];
