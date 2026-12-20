@@ -126,4 +126,3 @@ Then restart the backend — it will use your trained model.
 | NASA FIRMS | https://firms.modaps.eosdis.nasa.gov/api/area/ |
 | Google Maps | https://console.cloud.google.com (enable Maps JavaScript API) |
 
-Both are FREE for demo/hackathon use.
